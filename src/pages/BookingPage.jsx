@@ -23,7 +23,7 @@ const bookingsEnabled = isSupabaseConfigured && import.meta.env.VITE_ENABLE_PUBL
 const INTRO_TEXT = bookingsEnabled
     ? 'Choose a service and available time. Appointment requests are securely validated and sent to the business.'
     : isSupabaseConfigured
-        ? 'Current service prices are shown below. Online booking is disabled until the business schedule and booking workflow are configured and tested.'
+        ? 'Browse services, prices, and open times below. Online booking is coming soon; until then, please contact us directly to book.'
         : 'Development demo only. Requests are saved in this browser, not sent to the business. Please use fictional contact details.';
 
 // Group services by lash style, known styles first: [['Classic', [fullSet, fill]], ...].
@@ -306,7 +306,11 @@ export default function BookingPage() {
                             || (isSupabaseConfigured && !bookingsEnabled)
                         }
                     >
-                        {submitting ? 'Submitting…' : bookingsEnabled ? 'Submit appointment request' : 'Submit demo request'}
+                        {submitting
+                            ? 'Submitting…'
+                            : bookingsEnabled
+                                ? 'Submit appointment request'
+                                : isSupabaseConfigured ? 'Online booking coming soon' : 'Submit demo request'}
                     </button>
                 </form>
                 <ErrorMessage>{error}</ErrorMessage>

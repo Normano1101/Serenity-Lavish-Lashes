@@ -170,6 +170,9 @@ test.describe('Admin-only actions are refused for visitors', () => {
     });
 });
 
+// Public booking can be paused at the database (migration 20261125000000_pause_public_booking)
+// until bot protection exists. While paused, every request must be refused outright; while
+// open, the booking function must still reject bad input. These tests check whichever applies.
 test.describe('The public booking form rejects junk', () => {
     const goodLooking = {
         p_customer_name: 'Test Person', p_customer_email: 'test@example.com', p_customer_phone: '5550100',
@@ -177,30 +180,32 @@ test.describe('The public booking form rejects junk', () => {
     };
     const book = (changes) => visitor().rpc('create_public_appointment', { ...goodLooking, ...changes });
 
-    test('an empty name is refused', async () => {
-        const { error } = await book({ p_customer_name: '   ' });
-        expect(error?.message).toMatch(/valid contact information/i);
-    });
-
-    test('a 10,000-character name is refused', async () => {
-        const { error } = await book({ p_customer_name: 'A'.repeat(10_000) });
-        expect(error?.message).toMatch(/valid contact information/i);
-    });
-
-    test('a phone number that is too short is refused', async () => {
-        const { error } = await book({ p_customer_phone: '1' });
-        expect(error?.message).toMatch(/valid contact information/i);
-    });
-
-    test('a made-up service is refused', async () => {
+    let bookingPaused = false;
+    test.beforeAll(async () => {
         const { error } = await book({});
-        expect(error?.message).toMatch(/service is not available/i);
+        bookingPaused = error?.code === '42501';
     });
 
-    test('a database-hacking attempt in the name is treated as plain text and refused', async () => {
-        const { error } = await book({ p_customer_name: "x'); delete from appointments; --" });
-        expect(error?.message).toMatch(/service is not available/i);
-    });
+    // While paused, every attempt is refused with "permission denied"; otherwise expect `reason`.
+    async function expectRefused(changes, reason) {
+        const result = await book(changes);
+        if (bookingPaused) {
+            expectPermissionDenied(result, 'Booking while public booking is paused');
+        } else {
+            expect(result.error?.message).toMatch(reason);
+        }
+    }
+
+    test('an empty name is refused', () => expectRefused({ p_customer_name: '   ' }, /valid contact information/i));
+
+    test('a 10,000-character name is refused', () => expectRefused({ p_customer_name: 'A'.repeat(10_000) }, /valid contact information/i));
+
+    test('a phone number that is too short is refused', () => expectRefused({ p_customer_phone: '1' }, /valid contact information/i));
+
+    test('a made-up service is refused', () => expectRefused({}, /service is not available/i));
+
+    test('a database-hacking attempt in the name is treated as plain text and refused', () =>
+        expectRefused({ p_customer_name: "x'); delete from appointments; --" }, /service is not available/i));
 
     test('a date in the past is refused', async () => {
         const { data: services } = await visitor().from('services').select('id').not('duration_minutes', 'is', null).limit(1);

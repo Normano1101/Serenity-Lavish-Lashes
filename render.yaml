@@ -1,0 +1,46 @@
+# Render Blueprint: the website as a free Render Static Site. There is no server; the browser
+# talks to Supabase directly, and database permissions (RLS) protect the data.
+# Render reads this file when the site is created with New > Blueprint. If the site was made by
+# hand instead (New > Static Site), enter the same settings in the dashboard; see DEPLOYMENT.md.
+services:
+  - type: web
+    runtime: static
+    name: serenity-lavish-lashes
+    # Only the production branch goes live. Day-to-day work happens on the develop branch.
+    branch: production
+    autoDeploy: true
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    pullRequestPreviewsEnabled: false
+
+    envVars:
+      # Public values from Supabase > Project Settings > API. Entered in the Render dashboard
+      # (sync: false keeps them out of this file). Never use the service_role/secret key here.
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+      # Customer online booking stays off until bot protection is added.
+      - key: VITE_ENABLE_PUBLIC_BOOKINGS
+        value: "false"
+      - key: NODE_VERSION
+        value: "22"
+
+    # The app handles its own pages (/pricing, /admin, ...). Send every path that is not a real
+    # file to index.html, so refreshing or opening a direct link does not show "Not Found".
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+    # Basic browser security headers for every page.
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin

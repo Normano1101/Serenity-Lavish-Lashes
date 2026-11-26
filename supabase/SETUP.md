@@ -1,6 +1,6 @@
 # Supabase admin foundation setup
 
-This repository includes a Supabase Auth client, protected admin routes, a super-admin account role screen, and PostgreSQL migrations with RLS policies. Appointment administration still uses browser `localStorage`; weekly business hours, breaks, and date rules are stored in Supabase after applying the schedule migrations.
+This repository includes a Supabase Auth client, protected admin routes, a super-admin account role screen, and PostgreSQL migrations with RLS policies. Appointments, services, prices, add-ons, business hours, breaks, and date rules are all stored in Supabase. For hosting and the live-project status, see [DEPLOYMENT.md](../DEPLOYMENT.md).
 
 ## Configure the project
 
@@ -18,6 +18,9 @@ This repository includes a Supabase Auth client, protected admin routes, a super
    - `migrations/20261112000000_standard_90_minute_durations.sql`
    - `migrations/20261112010000_texas_business_timezone.sql`
    - `migrations/20261112020000_two_hour_booking_interval.sql`
+   - `migrations/20261125000000_pause_public_booking.sql`
+
+   On a project that already has data, run only migrations that have not been applied yet. Some early migrations reset service names or reactivate starter lash sets if run again. DEPLOYMENT.md lists what has been applied to the live project.
 4. Find the first account's immutable user UUID in **Authentication → Users**. In SQL Editor, promote only that verified account. Replace the email below with the exact email used to create the initial account:
 
    ```sql
@@ -59,12 +62,4 @@ This repository includes a Supabase Auth client, protected admin routes, a super
 - The portfolio bucket allows public reads and restricts uploads, updates, and deletes to admins.
 - The `serenity-portfolio` bucket is private; public photo delivery should use signed URLs for rows marked published.
 
-The migrations have **not** been applied or tested against a live Supabase project in this workspace. The Admin Dashboard's appointment, calendar, and manual appointment tools still use browser `localStorage`; those workflows are not shared between admins. Schedule hours, breaks, date rules, service data, and add-ons are shared through Supabase. The customer booking form remains disabled for production unless explicitly enabled after configuration and testing.
-
-## Before production
-
-- Apply the migration to a non-production project first, review policies with both owner and super-admin test accounts, and test anonymous access directly through Supabase (including attempts to read appointments or modify roles).
-- Migrate appointment status/rescheduling/manual entry and schedule administration to server-validated functions if those admin workflows need to be shared. Do not use direct browser writes for appointment creation; the public booking form uses the atomic database function when production booking is explicitly enabled.
-- Keep customer-contact data out of all public queries.
-- Choose and configure the actual business timezone. Add rate limiting/bot protection for public bookings, password reset and recovery guidance, backups, monitoring, and production redirect URLs.
-- Run `npm run build` and verify all roles/policies against the actual project before deploying. A Vite `.env.local` value is public to the browser bundle; only the publishable/anon key belongs there, protected by RLS.
+All appointment, calendar, schedule, service, and add-on data is shared through Supabase, so every admin sees the same information. The customer booking form stays disabled unless `VITE_ENABLE_PUBLIC_BOOKINGS=true` is set and the booking function is granted to the public again (see `migrations/20261125000000_pause_public_booking.sql`).
